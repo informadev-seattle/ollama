@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.ollama.ollama</id>
+  <name>Ollama</name>
+  <summary>Run and chat with large language models locally</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="com.ollama">
+    <name>Ollama</name>
+  </developer>
+  <description>
+    <p>
+      Ollama lets you download, run and chat with open large language models
+      on your own computer. Models run locally, so your prompts and responses
+      stay on your machine.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Chat with locally running models from a desktop window</li>
+      <li>Opens ollama:// links from other applications and the browser</li>
+      <li>Runs in the system tray</li>
+    </ul>
+    <p>
+      The desktop app uses the ollama command-line tool and server, which must
+      be installed separately.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.ollama.ollama.desktop</launchable>
+  <provides>
+    <binary>ollama-app</binary>
+  </provides>
+  <url type="homepage">https://ollama.com</url>
+  <url type="bugtracker">https://github.com/ollama/ollama/issues</url>
+  <url type="vcs-browser">https://github.com/ollama/ollama</url>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>AI</keyword>
+    <keyword>LLM</keyword>
+    <keyword>Chat</keyword>
+    <keyword>Model</keyword>
+  </keywords>
+</component>
