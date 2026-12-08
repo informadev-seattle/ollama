@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
-
-	"github.com/ollama/ollama/envconfig"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"time"
+
+	"github.com/ollama/ollama/envconfig"
 )
 
 // StateDir follows the XDG base directory spec: $XDG_STATE_HOME/ollama,

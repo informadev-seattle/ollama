@@ -13,7 +13,7 @@ import (
 func init() {
 	Disabled = true
 	VerifyDownload = func() error { return errors.New("updates are not supported on linux") }
-	Installer = ""
+	Installer = "ollama-linux.tgz" // never downloaded: the checker is disabled
 	UserAgentOS = "Linux"
 
 	cacheDir, err := os.UserCacheDir()

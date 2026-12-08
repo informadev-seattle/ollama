@@ -19,6 +19,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/ollama/ollama/app/assets"
+	"github.com/ollama/ollama/app/linuxtray"
 	"github.com/ollama/ollama/app/server"
 	"github.com/ollama/ollama/app/version"
 )
@@ -112,25 +114,10 @@ func quit() {
 // UpdateAvailable is called by the (disabled) updater. Updates are handled by
 // the distro's package manager on Linux, so there is never anything to show.
 func UpdateAvailable(ver string) error {
-	// TRAY HOOK: if the tray ever needs to show an update marker, call
-	// tray.UpdateAvailable(ver) here. Not needed while the updater is disabled.
 	return nil
 }
 
-// ---------------------------------------------------------------------------
-// TRAY HOOK
-//
-// The tray (app/linuxtray) is wired in osRun below. Its callbacks map to:
-//
-//	linuxtray.Callbacks{
-//	    Show:     trayShow,
-//	    Settings: trayOpenSettings,
-//	    Quit:     trayQuit,
-//	    Update:   func() {}, // updater disabled on Linux
-//	}
-//
-// All three are safe to call from any goroutine (e.g. a D-Bus handler).
-// ---------------------------------------------------------------------------
+// Tray callbacks. All are safe to call from any goroutine (e.g. a D-Bus handler).
 
 // trayShow shows (and focuses) the main window, creating it if necessary.
 func trayShow() { openUI("/") }
@@ -149,7 +136,9 @@ func osRun(shutdown func(), hasCompletedFirstRun, startHidden, showOnboarding bo
 	appShutdown = shutdown
 
 	// GTK needs a display. Fail with a clear message instead of a webview crash.
-	if C.ollama_gtk_init(C.CString(appID)) == 0 {
+	cAppID := C.CString(appID)
+	defer C.free(unsafe.Pointer(cAppID))
+	if C.ollama_gtk_init(cAppID) == 0 {
 		log.Fatalf("Failed to start: unable to open a display (is DISPLAY or WAYLAND_DISPLAY set?)")
 	}
 
@@ -160,17 +149,24 @@ func osRun(shutdown func(), hasCompletedFirstRun, startHidden, showOnboarding bo
 		}
 	}()
 
-	// TRAY HOOK: create and start the tray here, before the main loop, e.g.
-	//
-	//	t, err := linuxtray.New(iconPNG, updateIconPNG, linuxtray.Callbacks{
-	//		Show: trayShow, Settings: trayOpenSettings, Quit: trayQuit, Update: func() {},
-	//	})
-	//	if err == nil { err = t.Start() }  // non-blocking; do not block the GTK thread
-	//	if err != nil { slog.Warn("tray unavailable", "error", err) }
-	//	defer t.Close()
-	//
-	// Until a tray exists, starting hidden leaves no visible UI; launching the
-	// app again (or opening an ollama:// URL) shows the window of this instance.
+	// The tray keeps the app reachable while the window is hidden. A desktop
+	// without a StatusNotifierItem host (stock GNOME) has no tray: the app
+	// still works, and launching it again shows the window.
+	tray, err := linuxtray.New(assets.TrayPNG, assets.TrayUpgradePNG, linuxtray.Callbacks{
+		Show: trayShow, Settings: trayOpenSettings, Quit: trayQuit,
+	})
+	if err != nil {
+		slog.Warn("tray unavailable", "error", err)
+	} else {
+		if err := tray.Start(); err != nil {
+			slog.Warn("tray not shown", "error", err)
+			if startHidden && errors.Is(err, linuxtray.ErrNoWatcher) {
+				// Nothing to click on: don't leave the user with an invisible app.
+				startHidden = false
+			}
+		}
+		defer tray.Close()
+	}
 
 	// We are on the main thread here, so the first window can be created
 	// directly; the page's "ready" binding shows it once it has rendered.

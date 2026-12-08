@@ -2,6 +2,7 @@
 #define OLLAMA_GTK_LINUX_H
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <gtk/gtk.h>
 
 // Implemented in Go (app_linux.go); runs a queued func on the GTK main thread.

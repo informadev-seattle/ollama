@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/ollama/ollama/cmd/config"
@@ -290,6 +291,7 @@ func TestSettingsSurviveInvalidOnboardingMarker(t *testing.T) {
 }
 
 func TestAppCompletionReachesCLI(t *testing.T) {
+	skipPairedOnboardingOnLinux(t)
 	for _, source := range []string{"app", "existing database"} {
 		t.Run(source, func(t *testing.T) {
 			s := setupPairedOnboarding(t)
@@ -318,6 +320,7 @@ func TestAppCompletionReachesCLI(t *testing.T) {
 }
 
 func TestLegacyAppCompletionReachesCLI(t *testing.T) {
+	skipPairedOnboardingOnLinux(t)
 	for _, schema := range []int{1, 16, 17, 0} {
 		t.Run(fmt.Sprint(schema), func(t *testing.T) {
 			s := setupPairedOnboarding(t)
@@ -347,6 +350,7 @@ func TestLegacyAppCompletionReachesCLI(t *testing.T) {
 }
 
 func TestCLICompletionReachesApp(t *testing.T) {
+	skipPairedOnboardingOnLinux(t)
 	for _, installed := range []bool{false, true} {
 		s := setupPairedOnboarding(t)
 		stale := Settings{SelectedModel: "saved-model"}
@@ -478,4 +482,14 @@ func setupTestStore(t *testing.T) (*Store, func()) {
 	}
 
 	return s, cleanup
+}
+
+// On Linux the CLI keeps onboarding completion in its own config rather than
+// sharing the app's marker/database (see cmd/config.NeedsWelcome), so the
+// app<->CLI pairing these tests exercise only exists on Windows and macOS.
+func skipPairedOnboardingOnLinux(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "linux" {
+		t.Skip("CLI onboarding completion is not shared with the app on Linux")
+	}
 }

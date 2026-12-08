@@ -11,10 +11,6 @@ Terminal=false
 Categories=Utility;
 Keywords=AI;LLM;Chat;Model;Local;Ollama;
 MimeType=x-scheme-handler/ollama;
-# StartupWMClass must match the WM_CLASS of the GTK/WebKit top-level window.
-# TO BE CONFIRMED: nothing in app/ sets the WM_CLASS explicitly yet, so this is
-# a guess based on the binary name. Check on a running session with
-#   xprop WM_CLASS      (click the window; works under XWayland/X11)
-# and update this key if it differs.
-StartupWMClass=ollama-app
+# Matches the program class set in app/cmd/app/app_linux.go (appID).
+StartupWMClass=com.ollama.ollama
 StartupNotify=true
