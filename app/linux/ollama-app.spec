@@ -37,6 +37,7 @@ BuildRequires:  libappstream-glib
 BuildRequires:  hicolor-icon-theme
 
 # Optional helpers used at runtime for file dialogs and opening links.
+Requires:       hicolor-icon-theme
 Recommends:     kdialog
 Recommends:     xdg-utils
 # The ollama CLI/server is NOT required here: the upstream install script puts
@@ -94,27 +95,4 @@ appstream-util validate-relax --nonet \
 %{_bindir}/ollama-app
 %{_datadir}/applications/com.ollama.ollama.desktop
 %{_metainfodir}/com.ollama.ollama.metainfo.xml
-%dir %{_datadir}/icons/hicolor/16x16
-%dir %{_datadir}/icons/hicolor/16x16/apps
-%{_datadir}/icons/hicolor/16x16/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/22x22
-%dir %{_datadir}/icons/hicolor/22x22/apps
-%{_datadir}/icons/hicolor/22x22/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/24x24
-%dir %{_datadir}/icons/hicolor/24x24/apps
-%{_datadir}/icons/hicolor/24x24/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/32x32
-%dir %{_datadir}/icons/hicolor/32x32/apps
-%{_datadir}/icons/hicolor/32x32/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/48x48
-%dir %{_datadir}/icons/hicolor/48x48/apps
-%{_datadir}/icons/hicolor/48x48/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/64x64
-%dir %{_datadir}/icons/hicolor/64x64/apps
-%{_datadir}/icons/hicolor/64x64/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/128x128
-%dir %{_datadir}/icons/hicolor/128x128/apps
-%{_datadir}/icons/hicolor/128x128/apps/ollama.png
-%dir %{_datadir}/icons/hicolor/256x256
-%dir %{_datadir}/icons/hicolor/256x256/apps
-%{_datadir}/icons/hicolor/256x256/apps/ollama.png
+%{_datadir}/icons/hicolor/*/apps/ollama.png

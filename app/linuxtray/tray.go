@@ -344,9 +344,7 @@ func (t *Tray) UpdateAvailable(ver string) error {
 	}
 	conn := t.conn
 	set := func(name string, v any) error {
-		if err := t.props.Set(sniIface, name, dbus.MakeVariant(v)); err != nil {
-			return fmt.Errorf("linuxtray: set %s: %w", name, err)
-		}
+		t.props.SetMust(sniIface, name, v)
 		return nil
 	}
 	desc := "An update is available"

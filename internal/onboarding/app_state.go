@@ -31,6 +31,13 @@ func AppDatabasePath() string {
 		return filepath.Join(home, "Library", "Application Support", "Ollama", "db.sqlite")
 	case runtime.GOOS == "windows" && localAppData != "":
 		return filepath.Join(localAppData, "Ollama", "db.sqlite")
+	case runtime.GOOS == "linux" && home != "":
+		// XDG base directory spec: $XDG_DATA_HOME, falling back to ~/.local/share
+		dataHome := os.Getenv("XDG_DATA_HOME")
+		if dataHome == "" || !filepath.IsAbs(dataHome) {
+			dataHome = filepath.Join(home, ".local", "share")
+		}
+		return filepath.Join(dataHome, "ollama", "db.sqlite")
 	default:
 		return ""
 	}
