@@ -9,7 +9,8 @@
 # npm and Go module downloads.
 #
 # Environment:
-#   VERSION  optional; embedded as version.Version via -ldflags
+#   VERSION  optional; embedded as app/version.Version (and version.Version)
+#            via -ldflags
 
 set -euo pipefail
 
@@ -24,6 +25,10 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 require() {
     command -v "$1" >/dev/null 2>&1 || die "'$1' not found in PATH"
 }
+
+# go.mod pins a recent Go; Fedora defaults to GOTOOLCHAIN=local, which refuses an
+# older distro Go. Let Go download the pinned toolchain (needs network).
+export GOTOOLCHAIN=auto
 
 require node
 require npm
@@ -46,7 +51,7 @@ cd -- "$REPO_ROOT"
 
 ldflags=()
 if [[ -n "$VERSION" ]]; then
-    ldflags=(-ldflags "-X=github.com/ollama/ollama/version.Version=$VERSION")
+    ldflags=(-ldflags "-X=github.com/ollama/ollama/app/version.Version=$VERSION -X=github.com/ollama/ollama/version.Version=$VERSION")
 fi
 
 CGO_ENABLED=1 go build "${ldflags[@]}" -o "$DIST_DIR/ollama-app" ./app/cmd/app

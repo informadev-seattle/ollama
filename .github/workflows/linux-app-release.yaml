@@ -1,0 +1,212 @@
+# Unofficial Linux desktop app: builds an RPM, SRPM and tarball (x86_64 only).
+#
+#   git tag linux-app-v0.1.0 && git push origin linux-app-v0.1.0
+#     -> builds, then creates/updates the GitHub Release "linux-app-v0.1.0"
+#   Actions tab -> "linux-app-release" -> Run workflow (enter a version)
+#     -> builds and uploads workflow artifacts only (no release)
+#
+# See app/linux/README.md ("Cutting a release").
+name: linux-app-release
+
+on:
+  push:
+    tags:
+      - 'linux-app-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, digits and dots only (e.g. 0.1.0); no "v" prefix'
+        required: true
+        default: '0.0.0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-app-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Fedora 44: supported until roughly a month after Fedora 46 (expected around mid 2027).
+    # Building on the older supported release keeps the binary compatible with
+    # Fedora 44 and newer (glibc is backward compatible only).
+    container: fedora:44
+    env:
+      # Fedora defaults to GOTOOLCHAIN=local; go.mod needs a newer Go than the
+      # distro package may ship, so let Go fetch the pinned toolchain.
+      GOTOOLCHAIN: auto
+    steps:
+      - name: Work out version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            VER="$INPUT_VERSION"
+          else
+            VER="${GITHUB_REF_NAME#linux-app-v}"
+          fi
+          if ! printf '%s' "$VER" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
+            echo "::error::version '$VER' must be digits and dots only (e.g. 0.1.0)"
+            exit 1
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "Building version $VER"
+
+      - name: Install build dependencies
+        run: |
+          dnf -y install \
+            rpm-build rpmlint git tar gzip findutils file \
+            golang gcc gcc-c++ nodejs-npm \
+            'pkgconfig(gtk+-3.0)' 'pkgconfig(webkit2gtk-4.1)' \
+            desktop-file-utils appstream hicolor-icon-theme
+
+      - uses: actions/checkout@v4
+
+      - name: Mark workspace as a safe git directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Show toolchain
+        run: |
+          cat /etc/fedora-release
+          go version
+          go env GOTOOLCHAIN
+          node --version
+          git log -1 --oneline
+
+      - name: Build RPM and SRPM
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/rpmbuild/SOURCES"
+          git archive --format=tar.gz --prefix="ollama-$VER/" \
+            -o "$HOME/rpmbuild/SOURCES/ollama-$VER.tar.gz" HEAD
+          rpmbuild -ba --define "ollama_version $VER" app/linux/ollama-app.spec
+          ls -l "$HOME"/rpmbuild/RPMS/*/ "$HOME"/rpmbuild/SRPMS/
+
+      - name: rpmlint (non-fatal)
+        continue-on-error: true
+        run: |
+          rpmlint "$HOME"/rpmbuild/RPMS/x86_64/*.rpm "$HOME"/rpmbuild/SRPMS/*.rpm \
+            app/linux/ollama-app.spec || true
+
+      - name: Install the RPM and smoke-test it
+        run: |
+          set -euxo pipefail
+          RPM="$(ls "$HOME"/rpmbuild/RPMS/x86_64/ollama-app-"$VER"-1.*.rpm)"
+          dnf -y install "$RPM"
+
+          rpm -q ollama-app
+          test "$(rpm -q --qf '%{VERSION}' ollama-app)" = "$VER"
+          rpm -ql ollama-app
+          test -x /usr/bin/ollama-app
+          test -f /usr/share/applications/com.ollama.ollama.desktop
+          test -f /usr/share/metainfo/com.ollama.ollama.metainfo.xml
+          test -f /usr/share/icons/hicolor/256x256/apps/ollama.png
+          rpm -qL ollama-app | grep -q LICENSE
+
+          desktop-file-validate /usr/share/applications/com.ollama.ollama.desktop
+          appstreamcli validate --no-net /usr/share/metainfo/com.ollama.ollama.metainfo.xml
+
+          # No missing shared libraries.
+          ldd /usr/bin/ollama-app
+          if ldd /usr/bin/ollama-app | grep -q 'not found'; then
+            echo "::error::missing shared libraries"; exit 1
+          fi
+
+          # Requires must be library/rpmlib deps only; no ollama package.
+          rpm -q --requires ollama-app
+          if rpm -q --requires ollama-app | grep -Eiq '^ollama( |$)'; then
+            echo "::error::unexpected hard dependency on an ollama package"; exit 1
+          fi
+          rpm -q --recommends ollama-app | grep -qx kdialog
+          rpm -q --recommends ollama-app | grep -qx xdg-utils
+
+          # The version must be embedded in the binary.
+          test "$(/usr/bin/ollama-app --version)" = "$VER"
+
+      - name: Build tarball
+        run: |
+          set -euxo pipefail
+          mkdir -p out
+          cp "$HOME"/rpmbuild/RPMS/x86_64/ollama-app-"$VER"-1.*.x86_64.rpm out/
+          cp "$HOME"/rpmbuild/SRPMS/ollama-app-"$VER"-1.*.src.rpm out/
+          # Ship the exact binary that was installed from the RPM.
+          app/linux/make-tarball.sh "$VER" /usr/bin/ollama-app out
+
+      - name: Smoke-test the tarball installer
+        run: |
+          set -euxo pipefail
+          T="$(mktemp -d)"
+          tar -xzf "out/ollama-app-$VER-linux-x86_64.tar.gz" -C "$T"
+          cd "$T/ollama-app-$VER-linux-x86_64"
+          export HOME="$T/home"; mkdir -p "$HOME"
+          unset XDG_DATA_HOME XDG_CONFIG_HOME
+          ./install.sh
+          test -x "$HOME/.local/bin/ollama-app"
+          test -f "$HOME/.local/share/applications/com.ollama.ollama.desktop"
+          test -f "$HOME/.local/share/icons/hicolor/256x256/apps/ollama.png"
+          ./install.sh --uninstall
+          test ! -e "$HOME/.local/bin/ollama-app"
+          test ! -e "$HOME/.local/share/applications/com.ollama.ollama.desktop"
+
+      - name: Checksums
+        run: |
+          cd out
+          sha256sum -- * | tee SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-app-${{ env.VER }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    # Only for tag pushes; manual dispatch stops at the workflow artifacts.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/linux-app-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Create or update the GitHub Release
+        run: |
+          set -euo pipefail
+          VER="${TAG#linux-app-v}"
+          ls -l out
+          cat > notes.md <<EOF
+          **Unofficial community build** of the Ollama desktop app for Linux
+          (x86_64). Not affiliated with, endorsed by, or supported by Ollama.
+
+          - \`ollama-app-${VER}-1.*.x86_64.rpm\`: Fedora package
+            (\`sudo dnf install ./ollama-app-*.rpm\`)
+          - \`ollama-app-${VER}-linux-x86_64.tar.gz\`: unpack and run \`./install.sh\`
+            (per-user install, no root)
+          - \`*.src.rpm\`: source package; \`SHA256SUMS\`: checksums
+
+          The Ollama server and CLI must be installed separately
+          (https://ollama.com/download). Built from commit ${GITHUB_SHA}.
+          See app/linux/README.md for details.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+            gh release edit "$TAG" --title "Ollama app for Linux (unofficial) $VER" \
+              --notes-file notes.md
+          else
+            gh release create "$TAG" out/* --verify-tag \
+              --title "Ollama app for Linux (unofficial) $VER" \
+              --notes-file notes.md
+          fi

@@ -5,25 +5,37 @@
 #   ./app/linux/install.sh             install dist/ollama-app for the current user
 #   ./app/linux/install.sh --uninstall remove what this script installed
 #
+# The same script is shipped in the release tarball (ollama-app next to it):
+#   ./install.sh                       install ./ollama-app
+#   ./install.sh --uninstall
+#
 # Installs into:
 #   ~/.local/bin/ollama-app
 #   ~/.local/share/applications/com.ollama.ollama.desktop
 #   ~/.local/share/icons/hicolor/<size>/apps/ollama.png
 #
-# The binary is taken from $OLLAMA_APP_BIN if set, otherwise from
+# The binary is taken from $OLLAMA_APP_BIN if set, otherwise from ./ollama-app
+# next to this script (release tarball layout), otherwise from
 # <repo>/dist/ollama-app (see build.sh).
+# The desktop file and icons are read from next to this script in both layouts.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." 2>/dev/null && pwd || echo "$SCRIPT_DIR")"
 
 APP_ID="com.ollama.ollama"
 DESKTOP_FILE="$APP_ID.desktop"
 BIN_NAME="ollama-app"
 MIME_TYPE="x-scheme-handler/ollama"
 
-SRC_BIN="${OLLAMA_APP_BIN:-$REPO_ROOT/dist/$BIN_NAME}"
+if [[ -n "${OLLAMA_APP_BIN:-}" ]]; then
+    SRC_BIN="$OLLAMA_APP_BIN"
+elif [[ -f "$SCRIPT_DIR/$BIN_NAME" ]]; then
+    SRC_BIN="$SCRIPT_DIR/$BIN_NAME"      # unpacked release tarball
+else
+    SRC_BIN="$REPO_ROOT/dist/$BIN_NAME"  # repository checkout
+fi
 SRC_DESKTOP="$SCRIPT_DIR/$DESKTOP_FILE"
 SRC_ICON_ROOT="$SCRIPT_DIR/icons/hicolor"
 
@@ -47,7 +59,8 @@ Usage: $(basename -- "$0") [--uninstall]
   -h, --help    Show this help.
 
 Environment:
-  OLLAMA_APP_BIN  Path to the built binary (default: $REPO_ROOT/dist/$BIN_NAME)
+  OLLAMA_APP_BIN  Path to the binary (default: ./$BIN_NAME next to this script,
+                  else $REPO_ROOT/dist/$BIN_NAME)
 EOF
 }
 
