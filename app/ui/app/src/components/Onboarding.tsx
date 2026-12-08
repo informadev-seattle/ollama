@@ -91,6 +91,9 @@ interface WelcomeScreenProps extends ScreenProps {
 interface RunOllamaScreenProps {
   completionError: string | null;
   onRetryCompletion: () => void;
+  // Shown as a way into the app's own chat where the desktop app is the
+  // main way to use Ollama (Linux).
+  onContinue?: () => void;
 }
 
 interface ConnectAppsScreenProps {
@@ -324,6 +327,7 @@ export function WelcomeScreen({
 export function RunOllamaScreen({
   completionError,
   onRetryCompletion,
+  onContinue,
 }: RunOllamaScreenProps) {
   return (
     <main className="light-only flex min-h-screen w-full flex-col bg-white text-neutral-950">
@@ -349,6 +353,16 @@ export function RunOllamaScreen({
         <p className="mt-3 max-w-xs text-[13px] leading-5 text-neutral-400">
           Run this command in your terminal to get started.
         </p>
+
+        {onContinue && !completionError && (
+          <button
+            type="button"
+            className="mt-6 cursor-pointer rounded-full bg-neutral-950 px-5 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500"
+            onClick={onContinue}
+          >
+            Chat in the app
+          </button>
+        )}
 
         <InlineError message={completionError} />
         {completionError && (
@@ -1206,6 +1220,7 @@ interface OnboardingProps extends ScreenProps {
   onRetryCompletion: () => void;
   onSignUp: () => void;
   onUseLocal: () => void;
+  onContinue?: () => void;
 }
 
 export default function Onboarding(props: OnboardingProps) {
@@ -1248,6 +1263,7 @@ export default function Onboarding(props: OnboardingProps) {
       <RunOllamaScreen
         completionError={props.completionError}
         onRetryCompletion={props.onRetryCompletion}
+        onContinue={props.onContinue}
       />
     );
   }

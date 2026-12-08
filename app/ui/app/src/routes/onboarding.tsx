@@ -10,6 +10,7 @@ import {
   onboardingConnectUrl,
   type OnboardingAuthMode,
 } from "@/lib/onboarding";
+import { isLinuxPlatform } from "@/lib/platform";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -96,6 +97,12 @@ function OnboardingRoute() {
     await navigate({ to: "/connect" });
     return true;
   }, [completeOnboarding, navigate]);
+
+  // On Linux the desktop app is the chat UI people came for, so the final
+  // "Run Ollama" screen also offers a way straight into it.
+  const continueInApp = useCallback(() => {
+    void navigate({ to: "/" });
+  }, [navigate]);
 
   const retryCompletion = useCallback(() => {
     void completeOnboarding();
@@ -212,6 +219,7 @@ function OnboardingRoute() {
       onSignUp={signUp}
       onRetryCompletion={retryCompletion}
       onUseLocal={useLocal}
+      onContinue={isLinuxPlatform() ? continueInApp : undefined}
     />
   );
 }
