@@ -206,7 +206,7 @@ func osRun(shutdown func(), hasCompletedFirstRun, startHidden, showOnboarding bo
 			}
 		}
 	}
-	runInitialWindowsUI(startHidden, showOnboarding, urlSchemeRequest, startHiddenTasks, handleURLSchemeInCurrentInstance, func(path string) {
+	runInitialWindowsUI(startHidden, showOnboarding, "/connect", urlSchemeRequest, startHiddenTasks, handleURLSchemeInCurrentInstance, func(path string) {
 		ptr := wv.Run(path)
 
 		// Set the window icon using the tray icon

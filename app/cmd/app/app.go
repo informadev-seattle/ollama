@@ -377,6 +377,7 @@ func shouldShowOnboarding(settings store.Settings, err error) bool {
 func runInitialWindowsUI(
 	startHidden bool,
 	showOnboarding bool,
+	homePath string,
 	urlSchemeRequest string,
 	startHiddenFn func(),
 	handleURLFn func(string),
@@ -394,7 +395,7 @@ func runInitialWindowsUI(
 		showUIFn("/")
 		return
 	}
-	showUIFn("/connect")
+	showUIFn(homePath)
 }
 
 func startHiddenTasks() {

@@ -1262,7 +1262,7 @@ func (db *database) getSettings() (Settings, error) {
 
 func (db *database) setSettings(s Settings) error {
 	lastHomeView := strings.ToLower(strings.TrimSpace(s.LastHomeView))
-	if lastHomeView != "chat" {
+	if lastHomeView != "chat" && lastHomeView != "apps" {
 		lastHomeView = "chat"
 	}
 

@@ -98,6 +98,7 @@ func TestRunInitialWindowsUIWithBareURL(t *testing.T) {
 	runInitialWindowsUI(
 		false,
 		true,
+		"/connect",
 		"ollama://",
 		func() { hiddenCalls++ },
 		func(request string) {
@@ -135,6 +136,7 @@ func TestRunInitialWindowsUIWithAppsURL(t *testing.T) {
 	runInitialWindowsUI(
 		false,
 		true,
+		"/connect",
 		"ollama://apps",
 		func() { t.Fatal("unexpected hidden startup") },
 		func(request string) {
@@ -158,16 +160,19 @@ func TestRunInitialWindowsUIRoutesInteractiveLaunch(t *testing.T) {
 	for _, tt := range []struct {
 		name           string
 		showOnboarding bool
+		homePath       string
 		wantPath       string
 	}{
-		{name: "fresh install preserves onboarding", showOnboarding: true, wantPath: "/"},
-		{name: "returning launch opens apps", wantPath: "/connect"},
+		{name: "fresh install preserves onboarding", showOnboarding: true, homePath: "/connect", wantPath: "/"},
+		{name: "returning launch opens apps", homePath: "/connect", wantPath: "/connect"},
+		{name: "returning launch opens chat", homePath: "/", wantPath: "/"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var gotPath string
 			runInitialWindowsUI(
 				false,
 				tt.showOnboarding,
+				tt.homePath,
 				"",
 				func() { t.Fatal("unexpected hidden startup") },
 				func(string) { t.Fatal("unexpected URL handling") },

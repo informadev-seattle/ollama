@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/ollama/ollama/cmd/config"
@@ -140,6 +141,21 @@ func TestStore(t *testing.T) {
 
 		if loaded.LastHomeView != "chat" {
 			t.Fatalf("expected integration LastHomeView to fall back to chat, got %q", loaded.LastHomeView)
+		}
+	})
+
+	t.Run("settings apps home view round-trips", func(t *testing.T) {
+		for _, want := range []string{"apps", " Apps ", "chat"} {
+			if err := s.SetSettings(Settings{LastHomeView: want}); err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := s.Settings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if exp := strings.ToLower(strings.TrimSpace(want)); loaded.LastHomeView != exp {
+				t.Fatalf("expected LastHomeView %q, got %q", exp, loaded.LastHomeView)
+			}
 		}
 	})
 

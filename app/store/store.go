@@ -168,7 +168,8 @@ type Settings struct {
 	// SidebarOpen indicates if the chat sidebar is open
 	SidebarOpen bool
 
-	// LastHomeView is retained for settings compatibility and resolves to chat.
+	// LastHomeView is the home tab the app opens on: "chat" or "apps".
+	// Any other value resolves to "chat".
 	LastHomeView string
 
 	// OnboardingVersion stores the latest onboarding flow the user has completed.

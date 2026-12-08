@@ -96,8 +96,27 @@ func openUI(path string) {
 			showWindow(wv.webview.Window())
 			return
 		}
+		if path == "/" {
+			path = rememberedHomePath()
+		}
 		centerWindow(wv.Run(path))
 	})
+}
+
+// rememberedHomePath returns the page for the home tab the user was last on:
+// "/connect" for Apps, "/" (Chat, or onboarding on a fresh install) otherwise.
+func rememberedHomePath() string {
+	if appStore == nil {
+		return "/"
+	}
+	settings, err := appStore.Settings()
+	if err != nil || shouldShowOnboarding(settings, err) {
+		return "/"
+	}
+	if settings.LastHomeView == "apps" {
+		return "/connect"
+	}
+	return "/"
 }
 
 func openAppsUI() {
@@ -170,7 +189,7 @@ func osRun(shutdown func(), hasCompletedFirstRun, startHidden, showOnboarding bo
 
 	// We are on the main thread here, so the first window can be created
 	// directly; the page's "ready" binding shows it once it has rendered.
-	runInitialWindowsUI(startHidden, showOnboarding, urlSchemeRequest, startHiddenTasks, handleURLSchemeInCurrentInstance, func(path string) {
+	runInitialWindowsUI(startHidden, showOnboarding, rememberedHomePath(), urlSchemeRequest, startHiddenTasks, handleURLSchemeInCurrentInstance, func(path string) {
 		centerWindow(wv.Run(path))
 	})
 
