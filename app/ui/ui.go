@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httputil"
 	"os"
@@ -116,6 +117,17 @@ type Server struct {
 	IntegrationInstalled func(string) bool
 	IntegrationModels    http.Handler
 	ListCloudModels      func(context.Context) (*api.ListResponse, error)
+
+	// usage remembers the most recent non-empty `ollama ps` snapshot for this
+	// app session (in memory only), since models unload after a few minutes.
+	usageMu sync.Mutex
+	usage   *modelUsageSnapshot
+	// usageGen is bumped whenever the snapshot is invalidated; a poll only
+	// records its result if the generation is unchanged since it started.
+	usageGen uint64
+	// usageReset says why the snapshot was cleared ("" if it was not), until a
+	// model is seen loaded again.
+	usageReset string
 }
 
 func (s *Server) log() *slog.Logger {
@@ -291,6 +303,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/v1/chat/{id}/rename", handle(s.renameChat))
 
 	mux.Handle("GET /api/v1/inference-compute", handle(s.getInferenceCompute))
+	mux.Handle("GET /api/v1/model-usage", handle(s.getModelUsage))
 	mux.Handle("POST /api/v1/model/upstream", handle(s.modelUpstream))
 	mux.Handle("GET /api/v1/settings", handle(s.getSettings))
 	mux.Handle("POST /api/v1/settings", handle(s.settings))
@@ -1598,10 +1611,11 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	if old.ContextLength != settings.ContextLength ||
-		old.Models != settings.Models ||
+	if old.ContextLength != settings.ContextLength {
+		s.restartServer("context_length")
+	} else if old.Models != settings.Models ||
 		old.Expose != settings.Expose {
-		s.Restart()
+		s.restartServer("restart")
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -1622,7 +1636,7 @@ func (s *Server) cloudSetting(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("failed to persist cloud setting: %w", err)
 	}
 
-	s.Restart()
+	s.restartServer("restart")
 
 	return s.writeCloudStatus(w)
 }
@@ -1724,6 +1738,110 @@ func (s *Server) getInferenceCompute(w http.ResponseWriter, r *http.Request) err
 
 	w.Header().Set("Content-Type", "application/json")
 	return json.NewEncoder(w).Encode(response)
+}
+
+// restartServer restarts the Ollama server (unloading every model) and
+// invalidates the remembered GPU/CPU snapshot, since it no longer describes
+// what the next run will look like. The snapshot is cleared both before and
+// after the restart: the generation bump before discards polls already in
+// flight, and the one after discards polls that reached the old server just
+// before it stopped.
+func (s *Server) restartServer(reason string) {
+	s.invalidateUsage(reason)
+	s.Restart()
+	s.invalidateUsage(reason)
+}
+
+func (s *Server) invalidateUsage(reason string) {
+	s.usageMu.Lock()
+	defer s.usageMu.Unlock()
+	s.usageGen++
+	if s.usage != nil {
+		s.usageReset = reason
+	}
+	s.usage = nil
+}
+
+type modelUsageSnapshot struct {
+	capturedAt time.Time
+	models     []responses.ModelUsage
+}
+
+// processorSplit returns the GPU and CPU percentages of a loaded model. It
+// mirrors the PROCESSOR column of `ollama ps` (ListRunningHandler in
+// cmd/cmd.go) exactly, including its rounding. ok is false where the CLI
+// prints "Unknown".
+func processorSplit(size, sizeVRAM int64) (gpu, cpu int, ok bool) {
+	switch {
+	case sizeVRAM == 0:
+		return 0, 100, true
+	case sizeVRAM == size:
+		return 100, 0, true
+	case sizeVRAM > size || size == 0:
+		return 0, 0, false
+	default:
+		sizeCPU := size - sizeVRAM
+		cpu = int(math.Round(float64(sizeCPU) / float64(size) * 100))
+		return 100 - cpu, cpu, true
+	}
+}
+
+// getModelUsage reports how the currently loaded models are split between GPU
+// and CPU (the data behind `ollama ps`). When nothing is loaded it returns the
+// last snapshot seen during this app session, marked as not live.
+func (s *Server) getModelUsage(w http.ResponseWriter, r *http.Request) error {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	s.usageMu.Lock()
+	gen := s.usageGen
+	s.usageMu.Unlock()
+
+	client := api.NewClient(envconfig.Host(), s.httpClient())
+	running, err := client.ListRunning(ctx)
+
+	var models []responses.ModelUsage
+	if err != nil {
+		// Fall back to the remembered snapshot rather than failing the card.
+		s.log().Debug("failed to list running models", "error", err)
+	} else {
+		for _, m := range running.Models {
+			gpu, cpu, ok := processorSplit(m.Size, m.SizeVRAM)
+			models = append(models, responses.ModelUsage{
+				Name:           m.Name,
+				GPUPercent:     gpu,
+				CPUPercent:     cpu,
+				ProcessorKnown: ok,
+				Size:           m.Size,
+				SizeVRAM:       m.SizeVRAM,
+				ContextLength:  m.ContextLength,
+			})
+		}
+	}
+
+	resp := responses.ModelUsageResponse{Models: []responses.ModelUsage{}}
+
+	s.usageMu.Lock()
+	if len(models) > 0 {
+		// If the server was restarted while we were asking, these figures
+		// predate the change: drop them rather than remember or show them.
+		if gen == s.usageGen {
+			s.usage = &modelUsageSnapshot{capturedAt: time.Now(), models: models}
+			s.usageReset = ""
+			resp.Live = true
+		}
+	}
+	if s.usage != nil {
+		t := s.usage.capturedAt
+		resp.CapturedAt = &t
+		resp.Models = append(resp.Models, s.usage.models...)
+	} else {
+		resp.ResetReason = s.usageReset
+	}
+	s.usageMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(resp)
 }
 
 func (s *Server) modelUpstream(w http.ResponseWriter, r *http.Request) error {

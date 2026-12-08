@@ -6,6 +6,7 @@ import { Field, Label, Description } from "@/components/ui/fieldset";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { ModelUsageCard } from "@/components/ModelUsage";
 import {
   ClaudeDesktopModelsSettings,
   type ClaudeDesktopModelsSettingsHandle,
@@ -210,6 +211,8 @@ export default function Settings() {
     mutationFn: updateSettings,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] });
+      // A restart-triggering change resets the remembered GPU/CPU split.
+      queryClient.invalidateQueries({ queryKey: ["modelUsage"] });
     },
   });
 
@@ -706,6 +709,9 @@ export default function Settings() {
                           { value: 262144, label: "256k" },
                         ]}
                       />
+                    </div>
+                    <div className="mt-4 border-t border-neutral-200 pt-3 dark:border-neutral-700">
+                      <ModelUsageCard />
                     </div>
                   </div>
                 </div>

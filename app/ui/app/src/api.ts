@@ -6,6 +6,7 @@ import {
   ErrorEvent,
   InferenceComputeResponse,
   ModelCapabilitiesResponse,
+  ModelUsageResponse,
   Model,
   ChatRequest,
   Settings,
@@ -288,9 +289,7 @@ export async function getClaudeDesktopAvailableModels(
     const seen = new Set<string>();
     return [...localModels, ...cloudModels]
       .filter((model: ModelResponse) => {
-        const base = model.name
-          .replace(/:latest$/, "")
-          .replace(/:cloud$/, "");
+        const base = model.name.replace(/:latest$/, "").replace(/:cloud$/, "");
         if (!base || seen.has(base)) return false;
 
         const families = model.details?.families;
@@ -585,6 +584,14 @@ export async function getInferenceCompute(): Promise<InferenceComputeResponse> {
 
   const data = await response.json();
   return new InferenceComputeResponse(data);
+}
+
+export async function getModelUsage(): Promise<ModelUsageResponse> {
+  const response = await fetch(`${API_BASE}/api/v1/model-usage`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch model usage: ${response.statusText}`);
+  }
+  return new ModelUsageResponse(await response.json());
 }
 
 export async function fetchHealth(): Promise<boolean> {

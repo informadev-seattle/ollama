@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getChats, getChat, sendMessage, type ChatEventUnion } from "../api";
+import {
+  getChats,
+  getChat,
+  sendMessage,
+  getModelUsage,
+  type ChatEventUnion,
+} from "../api";
 import { Chat, ErrorEvent, Model } from "@/gotypes";
 import { Message } from "@/gotypes";
 import { useSelectedModel } from "./useSelectedModel";
@@ -228,6 +234,9 @@ export const useSendMessage = (chatId: string) => {
     mutationKey: ["sendMessage", chatId],
     onSuccess: () => {
       cleanupStreaming(updatableChatId);
+      // Snapshot GPU/CPU usage while the model is still loaded so Settings can
+      // show it later. Fire-and-forget.
+      void getModelUsage().catch(() => {});
     },
     onError: (error) => {
       console.error("error mutating sendMessage", error);

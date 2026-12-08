@@ -49,6 +49,33 @@ type InferenceComputeResponse struct {
 	DefaultContextLength int                `json:"defaultContextLength"`
 }
 
+// ModelUsage describes how one loaded model is split between GPU and CPU,
+// using the same arithmetic as the PROCESSOR column of `ollama ps`.
+type ModelUsage struct {
+	Name string `json:"name"`
+	// GPUPercent and CPUPercent are only meaningful when ProcessorKnown is true.
+	GPUPercent     int   `json:"gpuPercent"`
+	CPUPercent     int   `json:"cpuPercent"`
+	ProcessorKnown bool  `json:"processorKnown"`
+	Size           int64 `json:"size"`
+	SizeVRAM       int64 `json:"sizeVram"`
+	ContextLength  int   `json:"contextLength"`
+}
+
+// ModelUsageResponse is the live (or last remembered) set of loaded models.
+// Live is false when nothing is loaded now and Models is a remembered snapshot
+// taken at CapturedAt; with no snapshot at all, Models is empty and CapturedAt
+// is null.
+type ModelUsageResponse struct {
+	Live       bool         `json:"live"`
+	CapturedAt *time.Time   `json:"capturedAt" ts_type:"string | null"`
+	Models     []ModelUsage `json:"models"`
+	// ResetReason is set (to "context_length" or "restart") when the remembered
+	// snapshot was discarded because the server was restarted, and no model
+	// has been seen loaded since.
+	ResetReason string `json:"resetReason,omitempty"`
+}
+
 type ModelCapabilitiesResponse struct {
 	Capabilities []model.Capability `json:"capabilities"`
 }

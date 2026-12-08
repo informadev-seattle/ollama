@@ -141,6 +141,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 vi.mock("@/api", () => ({
   getSettings: vi.fn(),
   getInferenceCompute: vi.fn(),
+  getModelUsage: vi.fn(),
   updateSettings: mocks.updateSettings,
   updateCloudSetting: mocks.updateCloudSetting,
 }));
