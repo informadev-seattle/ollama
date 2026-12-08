@@ -322,10 +322,12 @@ func main() {
 
 	// capture SIGINT and SIGTERM signals and gracefully shutdown the app
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	// SIGHUP: closing the terminal the app was started from must also stop
+	// the server instead of orphaning it.
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
 		<-signals
-		slog.Info("received SIGINT or SIGTERM signal, shutting down")
+		slog.Info("received termination signal, shutting down")
 		quit()
 	}()
 

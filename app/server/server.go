@@ -185,12 +185,11 @@ func (s *Server) Run(ctx context.Context) error {
 	s.log = l
 	defer s.log.Close()
 
-	// If a server is already answering (e.g. a systemd service on Linux), use
-	// it and leave it alone: no cleanup, no spawn, no kill.
-	if !externalServerRunning(ctx) {
-		if err := cleanup(); err != nil {
-			slog.Warn("failed to cleanup previous ollama process", "err", err)
-		}
+	// Stop a server left behind by a previous run of this app. The pid file
+	// only ever names a server the app started itself, so a server managed by
+	// someone else (e.g. a systemd service on Linux) is never touched here.
+	if err := cleanupPrevious(); err != nil {
+		slog.Warn("failed to cleanup previous ollama process", "err", err)
 	}
 
 	reaped := false

@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -83,4 +85,28 @@ func probeServer(ctx context.Context) bool {
 	}
 	defer resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
+}
+
+// cleanupPrevious stops the server recorded in the pid file by an earlier run
+// of the app that exited without stopping it. Left alone, that server would be
+// mistaken for an external one and keep running with its old settings. The pid
+// is only trusted if it still belongs to an ollama process.
+func cleanupPrevious() error {
+	data, err := os.ReadFile(pidFile)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		return os.Remove(pidFile)
+	}
+	comm, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "comm"))
+	if err != nil || strings.TrimSpace(string(comm)) != "ollama" {
+		// Gone, or the pid now belongs to something else.
+		return os.Remove(pidFile)
+	}
+	return cleanup()
 }
