@@ -13,3 +13,12 @@ export function isWindowsPlatform(): boolean {
     navigator.platform.toLowerCase().includes("win")
   );
 }
+
+// Linux packages are updated by the distribution, so the app never offers updates.
+export function isLinuxPlatform(): boolean {
+  if (typeof window !== "undefined" && window.OLLAMA_PLATFORM) {
+    return window.OLLAMA_PLATFORM === "linux";
+  }
+
+  return false;
+}

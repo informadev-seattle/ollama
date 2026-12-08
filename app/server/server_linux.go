@@ -14,9 +14,9 @@ import (
 	"syscall"
 )
 
-// stateDir follows the XDG base directory spec: $XDG_STATE_HOME/ollama,
+// StateDir follows the XDG base directory spec: $XDG_STATE_HOME/ollama,
 // falling back to ~/.local/state/ollama. Logs and the pid file live here.
-func stateDir() string {
+func StateDir() string {
 	if d := os.Getenv("XDG_STATE_HOME"); d != "" && filepath.IsAbs(d) {
 		return filepath.Join(d, "ollama")
 	}
@@ -25,8 +25,8 @@ func stateDir() string {
 }
 
 var (
-	pidFile       = filepath.Join(stateDir(), "ollama.pid")
-	serverLogPath = filepath.Join(stateDir(), "server.log")
+	pidFile       = filepath.Join(StateDir(), "ollama.pid")
+	serverLogPath = filepath.Join(StateDir(), "server.log")
 )
 
 func commandContext(ctx context.Context, name string, arg ...string) *exec.Cmd {

@@ -42,6 +42,10 @@ var (
 	UserAgentOS       string
 
 	VerifyDownload func() error
+
+	// Disabled turns off the background update checker entirely. Set on
+	// platforms whose packages are updated by the OS (Linux).
+	Disabled bool
 )
 
 // TODO - maybe move up to the API package?
@@ -353,6 +357,10 @@ func (u *Updater) TriggerImmediateCheck() {
 }
 
 func (u *Updater) StartBackgroundUpdaterChecker(ctx context.Context, cb func(string) error) {
+	if Disabled {
+		slog.Debug("updater disabled on this platform, not checking for updates")
+		return
+	}
 	u.startBackgroundUpdaterChecker(ctx, cb)
 }
 

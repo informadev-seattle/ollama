@@ -25,7 +25,7 @@ import {
   ArrowPathIcon,
 } from "@heroicons/react/20/solid";
 import { Settings as SettingsType } from "@/gotypes";
-import { isWindowsPlatform } from "@/lib/platform";
+import { isLinuxPlatform, isWindowsPlatform } from "@/lib/platform";
 import { settingsMutationScope } from "@/lib/settingsMutationScope";
 import { useUser } from "@/hooks/useUser";
 import { invalidateDesktopModels } from "@/lib/desktopModels";
@@ -440,6 +440,7 @@ export default function Settings() {
   }
 
   const isWindows = isWindowsPlatform();
+  const isLinux = isLinuxPlatform();
 
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col select-none dark:bg-neutral-900">
@@ -586,30 +587,32 @@ export default function Settings() {
                 </div>
               </Field>
 
-              {/* Auto Update */}
-              <Field>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start space-x-3 flex-1">
-                    <ArrowDownTrayIcon className="mt-1 h-5 w-5 flex-shrink-0 text-black dark:text-neutral-100" />
-                    <div>
-                      <Label>Auto-download updates</Label>
-                      <Description>
-                        {settings.AutoUpdateEnabled
-                          ? "Automatically download updates when available."
-                          : "Updates will not be downloaded automatically."}
-                      </Description>
+              {/* Auto Update (not offered on Linux: the distro updates packages) */}
+              {!isLinux && (
+                <Field>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start space-x-3 flex-1">
+                      <ArrowDownTrayIcon className="mt-1 h-5 w-5 flex-shrink-0 text-black dark:text-neutral-100" />
+                      <div>
+                        <Label>Auto-download updates</Label>
+                        <Description>
+                          {settings.AutoUpdateEnabled
+                            ? "Automatically download updates when available."
+                            : "Updates will not be downloaded automatically."}
+                        </Description>
+                      </div>
+                    </div>
+                    <div className="flex-shrink-0">
+                      <Switch
+                        checked={settings.AutoUpdateEnabled}
+                        onChange={(checked) =>
+                          handleChange("AutoUpdateEnabled", checked)
+                        }
+                      />
                     </div>
                   </div>
-                  <div className="flex-shrink-0">
-                    <Switch
-                      checked={settings.AutoUpdateEnabled}
-                      onChange={(checked) =>
-                        handleChange("AutoUpdateEnabled", checked)
-                      }
-                    />
-                  </div>
-                </div>
-              </Field>
+                </Field>
+              )}
 
               {/* Expose Ollama */}
               <Field>

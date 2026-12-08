@@ -1,4 +1,4 @@
-//go:build windows || darwin
+//go:build windows || darwin || linux
 
 package main
 
@@ -136,8 +136,8 @@ func (w *Webview) Run(path string) unsafe.Pointer {
 		// on windows make ctrl+n open new chat
 		// TODO (jmorganca): later we should use proper accelerators
 		// once we introduce a native menu for the window
-		// this is only used on windows since macOS uses the proper accelerators
-		if runtime.GOOS == "windows" {
+		// this is only used on windows and linux since macOS uses the proper accelerators
+		if runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 			init += `
 				document.addEventListener('keydown', function(e) {
 					if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
@@ -461,8 +461,10 @@ func (w *Webview) Run(path string) unsafe.Pointer {
 
 		// On Darwin, we can't have 2 threads both running global event loops
 		// but on Windows, the event loops are tied to the window, so we're
-		// able to run in both the tray and webview
-		if runtime.GOOS != "darwin" {
+		// able to run in both the tray and webview.
+		// On Linux, GTK must be driven from a single thread: osRun runs the
+		// GTK main loop on the main thread, so don't start another one here.
+		if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 			slog.Debug("starting webview event loop")
 			go func() {
 				wv.Run()

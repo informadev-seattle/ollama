@@ -1,4 +1,4 @@
-//go:build windows || darwin
+//go:build windows || darwin || linux
 
 package main
 
@@ -143,6 +143,7 @@ func main() {
 	logStartup()
 
 	// On Windows, check if another instance is running and send URL to it
+	// (on Linux this is done by handleExistingInstance)
 	// Do this after logging is set up so we can debug issues
 	if runtime.GOOS == "windows" && urlSchemeRequest != "" {
 		slog.Debug("checking for existing instance", "url", urlSchemeRequest)
@@ -328,7 +329,9 @@ func main() {
 		quit()
 	}()
 
-	if urlSchemeRequest != "" && runtime.GOOS != "windows" {
+	// On Windows and Linux the first-instance URL is handled by osRun, from
+	// the thread that owns the UI event loop.
+	if urlSchemeRequest != "" && runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		go func() {
 			handleURLSchemeInCurrentInstance(urlSchemeRequest)
 		}()
@@ -495,8 +498,12 @@ func openInBrowser(url string) {
 	case "darwin":
 		cmd = "open"
 		args = []string{url}
-	default: // "linux", "freebsd", "openbsd", "netbsd"... should not reach here
+	case "linux":
+		cmd = "xdg-open"
+		args = []string{url}
+	default: // "freebsd", "openbsd", "netbsd"... should not reach here
 		slog.Warn("unsupported OS for openInBrowser", "os", runtime.GOOS)
+		return
 	}
 
 	slog.Info("executing browser command", "cmd", cmd, "args", args)
