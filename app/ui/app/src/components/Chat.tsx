@@ -27,6 +27,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useSelectedModel } from "@/hooks/useSelectedModel";
 import { useHasVisionCapability } from "@/hooks/useModelCapabilities";
 import { Message } from "@/gotypes";
+import { isWindowsPlatform } from "@/lib/platform";
 
 export default function Chat({ chatId }: { chatId: string }) {
   const queryClient = useQueryClient();
@@ -190,7 +191,7 @@ export default function Chat({ chatId }: { chatId: string }) {
     );
   };
 
-  const isWindows = navigator.platform.toLowerCase().includes("win");
+  const isWindows = isWindowsPlatform();
 
   return chatId === "new" || chatQuery ? (
     <FileUpload

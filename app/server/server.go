@@ -20,6 +20,7 @@ import (
 
 	"github.com/ollama/ollama/app/logrotate"
 	"github.com/ollama/ollama/app/store"
+	"github.com/ollama/ollama/envconfig"
 )
 
 const restartDelay = time.Second
@@ -55,7 +56,7 @@ func resolvePath(name string) string {
 	// look in the app bundle first
 	if exe, _ := os.Executable(); exe != "" {
 		var dir string
-		if runtime.GOOS == "windows" {
+		if runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 			dir = filepath.Dir(exe)
 		} else {
 			dir = filepath.Join(filepath.Dir(exe), "..", "Resources")
@@ -67,6 +68,7 @@ func resolvePath(name string) string {
 
 	// check the development dist path
 	for _, path := range []string{
+		filepath.Join("dist", name),
 		filepath.Join("dist", runtime.GOOS, name),
 		filepath.Join("dist", runtime.GOOS+"-"+runtime.GOARCH, name),
 	} {
@@ -183,8 +185,12 @@ func (s *Server) Run(ctx context.Context) error {
 	s.log = l
 	defer s.log.Close()
 
-	if err := cleanup(); err != nil {
-		slog.Warn("failed to cleanup previous ollama process", "err", err)
+	// If a server is already answering (e.g. a systemd service on Linux), use
+	// it and leave it alone: no cleanup, no spawn, no kill.
+	if !externalServerRunning(ctx) {
+		if err := cleanup(); err != nil {
+			slog.Warn("failed to cleanup previous ollama process", "err", err)
+		}
 	}
 
 	reaped := false
@@ -193,6 +199,20 @@ func (s *Server) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(restartDelay):
+		}
+
+		if externalServerRunning(ctx) {
+			slog.Info("using already running ollama server", "host", envconfig.ConnectableHost().String())
+			// Wait until it goes away (or we are stopped); then fall through and spawn our own.
+			for externalServerRunning(ctx) {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(5 * time.Second):
+				}
+			}
+			slog.Info("external ollama server went away, starting our own")
+			continue
 		}
 
 		cmd, err := s.cmd(ctx)

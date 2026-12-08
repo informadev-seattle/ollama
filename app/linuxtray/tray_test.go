@@ -216,7 +216,7 @@ func TestRegisterAndProperties(t *testing.T) {
 	}
 	for name, want := range map[string]any{
 		"Id": "ollama", "Category": "ApplicationStatus", "Status": "Active",
-		"Title": "Ollama", "IconName": "ollama", "ItemIsMenu": false, "Menu": menuPath,
+		"Title": "Ollama", "IconName": "", "ItemIsMenu": false, "Menu": menuPath,
 	} {
 		if got := e.prop(t, name).Value(); got != want {
 			t.Errorf("%s = %v (%T), want %v", name, got, got, want)
@@ -307,8 +307,19 @@ func TestMenuLayoutAndEvents(t *testing.T) {
 	if err := e.obj(menuPath).Call(menuIface+".EventGroup", 0, evs).Store(&bad); err != nil || len(bad) != 0 {
 		t.Fatalf("EventGroup: %v %v", bad, err)
 	}
-	e.cbs.expect(t, "show")
-	e.cbs.expect(t, "settings")
+	// Callbacks run on separate goroutines, so order is not guaranteed.
+	fired := map[string]bool{}
+	for i := 0; i < 2; i++ {
+		select {
+		case n := <-e.cbs.ch:
+			fired[n] = true
+		case <-time.After(wait):
+			t.Fatal("missing callback")
+		}
+	}
+	if !fired["show"] || !fired["settings"] {
+		t.Fatalf("callbacks fired: %v", fired)
+	}
 }
 
 func TestActivate(t *testing.T) {

@@ -28,8 +28,11 @@ const (
 	sniPath  = dbus.ObjectPath("/StatusNotifierItem")
 	menuPath = dbus.ObjectPath("/MenuBar")
 
-	iconName       = "ollama"
-	updateIconName = "ollama-update"
+	// Icon names are left empty on purpose: the icon is sent as a pixmap only.
+	// A themed name would either resolve to the full-colour application icon
+	// or, on hosts that do not fall back to the pixmap, to nothing at all.
+	iconName       = ""
+	updateIconName = ""
 	tooltipTitle   = "Ollama"
 )
 
