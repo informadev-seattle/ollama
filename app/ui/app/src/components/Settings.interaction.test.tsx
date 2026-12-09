@@ -44,6 +44,12 @@ vi.mock("@/components/CodexDesktopModelsSettings", () => ({
   ),
 }));
 
+vi.mock("@/components/ModelSystemPromptSettings", () => ({
+  ModelSystemPromptSettings: () => (
+    <section aria-label="System prompt settings" />
+  ),
+}));
+
 vi.mock("@/hooks/useUser", () => ({
   useUser: () => ({
     user: {

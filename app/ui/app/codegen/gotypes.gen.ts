@@ -269,6 +269,56 @@ export class ModelsResponse {
 	    return a;
 	}
 }
+export class ModelSystemPrompt {
+    model: string;
+    prompt: string;
+    updatedAt: Date;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.model = source["model"];
+        this.prompt = source["prompt"];
+        this.updatedAt = new Date(source["updatedAt"]);
+    }
+}
+export class ModelSystemPromptsResponse {
+    prompts: ModelSystemPrompt[];
+    maxLength: number;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.prompts = this.convertValues(source["prompts"], ModelSystemPrompt);
+        this.maxLength = source["maxLength"];
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (Array.isArray(a)) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+export class SetModelSystemPromptRequest {
+    model: string;
+    prompt: string;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.model = source["model"];
+        this.prompt = source["prompt"];
+    }
+}
 export class InferenceCompute {
     library: string;
     variant: string;

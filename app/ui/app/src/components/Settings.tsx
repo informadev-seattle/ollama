@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ModelUsageCard } from "@/components/ModelUsage";
+import { ModelSystemPromptSettings } from "@/components/ModelSystemPromptSettings";
 import {
   ClaudeDesktopModelsSettings,
   type ClaudeDesktopModelsSettingsHandle,
@@ -716,6 +717,9 @@ export default function Settings() {
                   </div>
                 </div>
               </Field>
+
+              {/* Custom system prompt per model */}
+              <ModelSystemPromptSettings />
             </div>
           </div>
 

@@ -35,6 +35,23 @@ type ModelsResponse struct {
 	Models []Model `json:"models"`
 }
 
+// ModelSystemPrompt is a user-written addition to one model's system prompt.
+type ModelSystemPrompt struct {
+	Model     string    `json:"model"`
+	Prompt    string    `json:"prompt"`
+	UpdatedAt time.Time `json:"updatedAt" ts_type:"Date" ts_transform:"new Date(__VALUE__)"`
+}
+
+type ModelSystemPromptsResponse struct {
+	Prompts   []ModelSystemPrompt `json:"prompts"`
+	MaxLength int                 `json:"maxLength"`
+}
+
+type SetModelSystemPromptRequest struct {
+	Model  string `json:"model"`
+	Prompt string `json:"prompt"`
+}
+
 type InferenceCompute struct {
 	Library string `json:"library"`
 	Variant string `json:"variant"`

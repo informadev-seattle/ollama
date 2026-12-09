@@ -305,6 +305,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/inference-compute", handle(s.getInferenceCompute))
 	mux.Handle("GET /api/v1/model-usage", handle(s.getModelUsage))
 	mux.Handle("POST /api/v1/model/upstream", handle(s.modelUpstream))
+	mux.Handle("GET /api/v1/model-system-prompts", handle(s.getModelSystemPrompts))
+	mux.Handle("PUT /api/v1/model-system-prompts", handle(s.setModelSystemPrompt))
+	mux.Handle("DELETE /api/v1/model-system-prompts", handle(s.deleteModelSystemPrompt))
 	mux.Handle("GET /api/v1/settings", handle(s.getSettings))
 	mux.Handle("POST /api/v1/settings", handle(s.settings))
 	mux.Handle("GET /api/v1/cloud", handle(s.getCloudSetting))
@@ -972,6 +975,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
+	// Optional per-model system prompt addition (Settings). Merged into each
+	// request below; never stored in the chat history.
+	customSystemPrompt := s.customSystemPromptFor(req.Model, details)
+
 	var thinkingTimeStart *time.Time = nil
 	var thinkingTimeEnd *time.Time = nil
 	// Request-only assistant tool_calls buffer
@@ -1015,6 +1022,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+		chatReq.Messages = applyModelSystemPrompt(chatReq.Messages, details.System, customSystemPrompt)
 
 		err = c.Chat(ctx, chatReq, func(res api.ChatResponse) error {
 			if loading {

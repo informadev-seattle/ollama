@@ -7,6 +7,7 @@ import {
   InferenceComputeResponse,
   ModelCapabilitiesResponse,
   ModelUsageResponse,
+  ModelSystemPromptsResponse,
   Model,
   ChatRequest,
   Settings,
@@ -592,6 +593,57 @@ export async function getModelUsage(): Promise<ModelUsageResponse> {
     throw new Error(`Failed to fetch model usage: ${response.statusText}`);
   }
   return new ModelUsageResponse(await response.json());
+}
+
+async function modelSystemPromptsResult(
+  response: Response,
+  fallback: string,
+): Promise<ModelSystemPromptsResponse> {
+  if (!response.ok) {
+    let message = fallback;
+    try {
+      const body = await response.json();
+      if (body?.error) message = String(body.error);
+    } catch {
+      // keep the fallback message
+    }
+    throw new Error(message);
+  }
+  return new ModelSystemPromptsResponse(await response.json());
+}
+
+export async function getModelSystemPrompts(): Promise<ModelSystemPromptsResponse> {
+  return modelSystemPromptsResult(
+    await fetch(`${API_BASE}/api/v1/model-system-prompts`),
+    "Failed to load custom system prompts",
+  );
+}
+
+// An empty prompt removes the entry.
+export async function setModelSystemPrompt(
+  model: string,
+  prompt: string,
+): Promise<ModelSystemPromptsResponse> {
+  return modelSystemPromptsResult(
+    await fetch(`${API_BASE}/api/v1/model-system-prompts`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, prompt }),
+    }),
+    "Failed to save the system prompt",
+  );
+}
+
+export async function deleteModelSystemPrompt(
+  model: string,
+): Promise<ModelSystemPromptsResponse> {
+  return modelSystemPromptsResult(
+    await fetch(
+      `${API_BASE}/api/v1/model-system-prompts?model=${encodeURIComponent(model)}`,
+      { method: "DELETE" },
+    ),
+    "Failed to remove the system prompt",
+  );
 }
 
 export async function fetchHealth(): Promise<boolean> {
