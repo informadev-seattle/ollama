@@ -452,7 +452,7 @@ export default function Settings() {
         <fieldset
           disabled={resettingToDefaults}
           aria-busy={resettingToDefaults}
-          className="mx-auto max-w-4xl space-y-4 border-0 p-0"
+          className="mx-auto min-w-0 max-w-4xl space-y-4 border-0 p-0"
         >
           {/* Connect Ollama Account */}
           <div className="overflow-hidden rounded-xl bg-white dark:bg-neutral-800">

@@ -286,13 +286,13 @@ export function ModelSystemPromptSettingsView({
                   <li key={p.model}>
                     <button
                       type="button"
-                      className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-1 text-left hover:bg-zinc-950/5 dark:hover:bg-white/10"
+                      className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 rounded-md px-2 py-1 text-left hover:bg-zinc-950/5 dark:hover:bg-white/10"
                       onClick={() => select(p.model.replace(/:latest$/, ""))}
                     >
                       <span className="truncate text-sm font-medium text-zinc-950 dark:text-white">
                         {p.model.replace(/:latest$/, "")}
                       </span>
-                      <span className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                      <span className="truncate text-right text-xs text-zinc-500 dark:text-zinc-400">
                         {firstLine(p.prompt)}
                       </span>
                     </button>
